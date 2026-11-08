@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="color-scheme" content="light dark">
+  <title>TabKoi</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/icon32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="icons/icon16.png">
+  <script src="theme.js"></script>
+  <link rel="stylesheet" href="vendor/daisyui.min.css">
+  <link rel="stylesheet" href="newtab.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><img class="logo" src="icons/icon48.png" alt="">TabKoi</div>
+
+    <label class="input input-bordered search">
+      <span data-icon="search" class="opacity-60"></span>
+      <input id="search" type="search" class="grow" placeholder="Search bookmarks and open tabs…" autocomplete="off">
+      <kbd class="kbd kbd-sm">/</kbd>
+    </label>
+
+    <div class="toolbar">
+      <div class="join">
+        <button id="btn-collapse" class="btn btn-ghost btn-sm btn-square join-item tip" data-tip="Collapse / expand all"><span data-icon="fold"></span></button>
+        <button id="btn-refresh" class="btn btn-ghost btn-sm btn-square join-item tip" data-tip="Refresh"><span data-icon="refresh"></span></button>
+        <button id="btn-theme" class="btn btn-ghost btn-sm btn-square join-item tip" data-tip="Theme"><span id="theme-icon"></span></button>
+        <a id="btn-karakeep" class="btn btn-ghost btn-sm btn-square join-item tip" data-tip="Open Karakeep" target="_blank"><span data-icon="external"></span></a>
+        <button id="btn-settings" class="btn btn-ghost btn-sm btn-square join-item tip" data-tip="Settings"><span data-icon="settings"></span></button>
+      </div>
+    </div>
+  </header>
+
+  <main class="layout">
+    <nav class="sidenav">
+      <div class="nav-top">
+        <span class="nav-title">Spaces</span>
+        <button id="btn-nav" class="btn btn-ghost btn-xs btn-square" title="Collapse sidebar ( [ )"><span data-icon="panel"></span></button>
+      </div>
+      <ul id="spaces" class="menu menu-sm p-0"></ul>
+      <button id="btn-new-space" class="btn btn-ghost btn-sm nav-add" title="New space"><span data-icon="plus"></span><span class="nav-add-label">New space</span></button>
+    </nav>
+
+    <section id="board" class="board"></section>
+
+    <aside class="tabs-panel">
+      <div class="panel-head">
+        <div>
+          <div class="panel-title">Open tabs <span id="tabs-count" class="hint"></span></div>
+          <div class="hint">All windows · drag a tab onto a list to save it</div>
+        </div>
+        <button id="btn-dedupe" class="btn btn-outline btn-primary btn-xs tip" disabled data-tip="No duplicate tabs">
+          <span data-icon="copy"></span>Dedupe<span id="dedupe-count" class="badge badge-primary badge-xs"></span>
+        </button>      </div>
+      <div id="tabs"></div>
+    </aside>
+  </main>
+
+  <div id="rs-nav" class="resizer" title="Drag to resize · double-click to reset"></div>
+  <div id="rs-tabs" class="resizer" title="Drag to resize · double-click to reset"></div>
+
+  <div class="toast toast-center toast-bottom z-50"><div id="status" class="alert" hidden></div></div>
+
+  <!-- Settings -->
+  <dialog id="settings" class="modal">
+    <div class="modal-box">
+      <h3 class="modal-title">Settings</h3>
+      <form id="settings-form" class="form-stack">
+        <div class="form-control">
+          <div class="label"><span class="label-text font-semibold">Where your lists live</span></div>
+          <div id="cfg-backend" class="join">
+            <input class="join-item btn btn-sm" type="radio" name="backend" value="karakeep" aria-label="Karakeep server">
+            <input class="join-item btn btn-sm" type="radio" name="backend" value="chrome" aria-label="Chrome bookmarks">
+          </div>
+          <p id="backend-hint" class="hint"></p>
+        </div>
+        <!-- Karakeep server: shown normally in Karakeep mode; in Chrome mode folded behind "Import…" (only needed to copy) -->
+        <details id="kk-fields" class="kk-fields" open>
+          <summary id="kk-summary" class="kk-summary">Import lists from a Karakeep server…</summary>
+          <label class="form-control">
+            <div class="label"><span class="label-text font-semibold">Karakeep URL</span></div>
+            <input id="cfg-url" type="url" class="input input-bordered" placeholder="http://127.0.0.1:3000">
+          </label>
+          <label class="form-control">
+            <div class="label">
+              <span class="label-text font-semibold">API key</span>
+              <span class="label-text-alt">Karakeep → Settings → API Keys</span>
+            </div>
+            <input id="cfg-key" type="password" class="input input-bordered" autocomplete="off" placeholder="ak1_…">
+          </label>
+          <div class="sync-row mt-2">
+            <button type="button" id="cfg-export" class="btn btn-outline btn-sm">Karakeep → Chrome bookmarks…</button>
+            <button type="button" id="cfg-import" class="btn btn-outline btn-sm">Chrome bookmarks → Karakeep…</button>
+          </div>
+          <p class="hint">Both directions merge: they only add what's missing and never delete, rename or overwrite.</p>
+        </details>
+        <!-- Optional AI: off by default; any OpenAI-compatible endpoint -->
+        <label class="label cursor-pointer justify-start gap-3">
+          <input id="cfg-ai" type="checkbox" class="toggle toggle-primary toggle-sm">
+          <span class="label-text font-semibold">AI features <span class="hint">(emojis, short descriptions, list suggestions)</span></span>
+        </label>
+        <div id="ai-fields" class="ai-fields">
+          <label class="form-control">
+            <div class="label"><span class="label-text font-semibold">Endpoint</span><span class="label-text-alt">OpenAI-compatible, ends in /v1</span></div>
+            <input id="cfg-llm-url" type="url" class="input input-bordered input-sm" placeholder="https://api.openai.com/v1">
+          </label>
+          <label class="form-control">
+            <div class="label"><span class="label-text font-semibold">Model</span></div>
+            <input id="cfg-llm-model" type="text" class="input input-bordered input-sm" placeholder="gpt-4o-mini" autocomplete="off">
+          </label>
+          <label class="form-control">
+            <div class="label"><span class="label-text font-semibold">API key</span><span class="label-text-alt">optional for local endpoints</span></div>
+            <input id="cfg-llm" type="password" class="input input-bordered input-sm" autocomplete="off">
+          </label>
+        </div>
+        <div class="form-control">
+          <div class="label"><span class="label-text font-semibold">Theme</span></div>
+          <div id="cfg-theme" class="join">
+            <input class="join-item btn btn-sm" type="radio" name="theme" value="auto" aria-label="System">
+            <input class="join-item btn btn-sm" type="radio" name="theme" value="light" aria-label="Light">
+            <input class="join-item btn btn-sm" type="radio" name="theme" value="dark" aria-label="Dark">
+          </div>
+        </div>
+        <div class="form-control">
+          <div class="label"><span class="label-text font-semibold">Clicking a bookmark opens it in</span></div>
+          <div id="cfg-open" class="join">
+            <input class="join-item btn btn-sm" type="radio" name="open" value="newtab" aria-label="New tab">
+            <input class="join-item btn btn-sm" type="radio" name="open" value="window" aria-label="New window">
+            <input class="join-item btn btn-sm" type="radio" name="open" value="current" aria-label="This tab">
+          </div>
+        </div>
+        <label class="label cursor-pointer justify-start gap-3">
+          <input id="cfg-reuse" type="checkbox" class="toggle toggle-primary toggle-sm" checked>
+          <span class="label-text font-semibold">If the page is already open, switch to that tab instead</span>
+        </label>
+        <p class="hint">The key is stored only in this browser's extension storage.</p>
+        <div class="modal-action">
+          <button type="button" id="cfg-cancel" class="btn btn-ghost">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save</button>
+        </div>
+      </form>
+    </div>
+    <form method="dialog" class="modal-backdrop"><button>close</button></form>
+  </dialog>
+
+  <script src="fuzzy.js"></script>
+  <script src="llm.js"></script>
+  <script src="store-chrome.js"></script>
+  <script src="newtab.js"></script>
+</body>
+</html>

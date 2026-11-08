@@ -1,0 +1,9 @@
+# secrets — never commit
+.env
+.api_key
+*.key
+# logs / local artifacts
+*.log
+preview-*.png
+.DS_Store
+.llm.env

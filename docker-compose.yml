@@ -1,0 +1,44 @@
+# Karakeep (self-hosted bookmarks) — based on the official compose file.
+# Optional AI: any OpenAI-compatible endpoint, configured in .llm.env (see make-env.sh).
+# Open: http://karakeep.localhost:38917  (*.localhost resolves to 127.0.0.1, no hosts edit)
+# Loopback only. Do NOT publish ports <1024: macOS lets non-root bind those only on
+# the wildcard address, so Lima would ignore 127.0.0.1 and expose them to the LAN.
+# Pinned project name: volumes stay "karakeep_data"/"karakeep_meilisearch" whatever this folder is called.
+name: karakeep
+services:
+  web:
+    image: ghcr.io/karakeep-app/karakeep:${KARAKEEP_VERSION:-release}
+    restart: unless-stopped
+    volumes:
+      - data:/data
+    ports:
+      - 127.0.0.1:38917:3000
+    env_file:
+      - .env
+    environment:
+      MEILI_ADDR: http://meilisearch:7700
+      BROWSER_WEB_URL: http://chrome:9222
+      DATA_DIR: /data # DON'T CHANGE THIS
+  chrome:
+    image: ghcr.io/karakeep-app/karakeep-chrome:release
+    restart: unless-stopped
+    init: true
+    command:
+      - --disable-gpu
+      - --disable-dev-shm-usage
+      - --hide-scrollbars
+      - --disable-blink-features=AutomationControlled
+      - --window-size=1440,900
+  meilisearch:
+    image: getmeili/meilisearch:v1.55.0
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      MEILI_NO_ANALYTICS: "true"
+    volumes:
+      - meilisearch:/meili_data
+
+volumes:
+  meilisearch:
+  data:

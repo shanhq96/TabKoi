@@ -1,0 +1,113 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "tabkoi",
+  "title": "TabKoi",
+  "description": "Fuzzy-search your open Chrome tabs and Karakeep bookmarks in one place, and save the current tab to a list.",
+  "icon": "icon.png",
+  "author": "shanhq96",
+  "categories": [
+    "Productivity",
+    "Web"
+  ],
+  "keywords": [
+    "tabs",
+    "bookmarks",
+    "karakeep",
+    "chrome",
+    "search"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "preferences": [
+    {
+      "name": "source",
+      "type": "dropdown",
+      "required": false,
+      "title": "Data Source",
+      "description": "Where TabKoi lists live: a Karakeep server, or the TabKoi folder in your browser bookmarks (no server)",
+      "default": "karakeep",
+      "data": [
+        {
+          "title": "Karakeep server",
+          "value": "karakeep"
+        },
+        {
+          "title": "Chrome bookmarks (TabKoi folder)",
+          "value": "chrome"
+        }
+      ]
+    },
+    {
+      "name": "karakeepUrl",
+      "type": "textfield",
+      "required": false,
+      "title": "Karakeep URL",
+      "description": "Where your Karakeep instance is reachable, including the port",
+      "default": "http://127.0.0.1:38917"
+    },
+    {
+      "name": "apiKey",
+      "type": "password",
+      "required": false,
+      "title": "Karakeep API Key",
+      "description": "Karakeep → Settings → API Keys"
+    },
+    {
+      "name": "browser",
+      "type": "dropdown",
+      "required": false,
+      "title": "Browser",
+      "description": "Chromium browser to read open tabs from",
+      "default": "Google Chrome",
+      "data": [
+        {
+          "title": "Google Chrome",
+          "value": "Google Chrome"
+        },
+        {
+          "title": "Microsoft Edge",
+          "value": "Microsoft Edge"
+        },
+        {
+          "title": "Brave Browser",
+          "value": "Brave Browser"
+        }
+      ]
+    }
+  ],
+  "commands": [
+    {
+      "name": "search",
+      "title": "Search Tabs & Bookmarks",
+      "subtitle": "TabKoi",
+      "description": "Fuzzy search open tabs and Karakeep bookmarks; Enter switches to or opens the page",
+      "mode": "view"
+    },
+    {
+      "name": "save-tab",
+      "title": "Save Current Tab to List",
+      "subtitle": "TabKoi",
+      "description": "Save the browser's active tab into a Karakeep list",
+      "mode": "view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.11.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "typescript": "^5.9.2"
+  },
+  "scripts": {
+    "build": "ray build -e dist -o dist",
+    "dev": "ray develop",
+    "lint": "ray lint"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

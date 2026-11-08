@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="pond" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1bb8cd"/>
+      <stop offset=".55" stop-color="#0a6d80"/>
+      <stop offset="1" stop-color="#3550c4"/>
+    </linearGradient>
+    <radialGradient id="shine" cx=".2" cy=".1" r=".9">
+      <stop offset="0" stop-color="#fff" stop-opacity=".32"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="skin" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#f4fbfd"/>
+      <stop offset=".5" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#e3eef2"/>
+    </linearGradient>
+    <linearGradient id="fin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".95"/>
+      <stop offset="1" stop-color="#ffd2b8" stop-opacity=".75"/>
+    </linearGradient>
+    <linearGradient id="red" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff7a45"/>
+      <stop offset="1" stop-color="#ef3b2c"/>
+    </linearGradient>
+    <clipPath id="body">
+      <path d="M64 16C76 16 81 30 80 46C79 62 72 76 66.5 88H61.5C56 76 49 62 48 46C47 30 52 16 64 16Z"/>
+    </clipPath>
+    <filter id="sh" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0" dy="3" stdDeviation="3.2" flood-color="#03202a" flood-opacity=".38"/>
+    </filter>
+  </defs>
+
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#pond)"/>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#shine)"/>
+  <g fill="none" stroke="#fff" stroke-linecap="round" stroke-width="2.2" opacity=".2">
+    <path d="M18 100c8-6 20-6 28 0"/>
+    <path d="M86 26c6-4 15-4 21 0"/>
+    <path d="M94 104c5-3 12-3 17 0"/>
+  </g>
+
+  <g transform="translate(2 4) rotate(-32 64 62)" filter="url(#sh)">
+    <!-- flowing butterfly tail -->
+    <path d="M64 82C59 92 50 101 37 106C47 111 57 108 63.5 99C67 108 76 114 89 112C79 104 69 93 64 82Z" fill="url(#fin)"/>
+    <g stroke="#ffb08a" stroke-width=".9" opacity=".55" fill="none" stroke-linecap="round">
+      <path d="M63 90L46 104M63.5 92L54 107M64.5 92L74 110M65 90L82 110"/>
+    </g>
+    <!-- pectoral fins, swept back -->
+    <path d="M50 44C41 45 35 52 33 61C40 59 46 55.5 51 51Z" fill="url(#fin)"/>
+    <path d="M78 44C87 45 93 52 95 61C88 59 82 55.5 77 51Z" fill="url(#fin)"/>
+    <!-- body -->
+    <path d="M64 16C76 16 81 30 80 46C79 62 72 76 66.5 88H61.5C56 76 49 62 48 46C47 30 52 16 64 16Z" fill="url(#skin)"/>
+    <!-- kohaku markings -->
+    <g clip-path="url(#body)" fill="url(#red)">
+      <path d="M53 24C56 19 72 19 75 24C76 30 71 34 64 34C57 34 52 30 53 24Z"/>
+      <path d="M47 50C53 44 60 46 64 42C69 46 76 44 81 50C81 58 76 62 70 61C66 66 60 67 56 62C50 61 47 56 47 50Z"/>
+      <ellipse cx="62" cy="77" rx="5" ry="4"/>
+    </g>
+    <!-- spine highlight -->
+    <path d="M64 36V80" stroke="#fff" stroke-width="1.2" opacity=".35" stroke-linecap="round"/>
+    <!-- eyes -->
+    <circle cx="55.6" cy="27" r="1.9" fill="#1b2433"/>
+    <circle cx="72.4" cy="27" r="1.9" fill="#1b2433"/>
+  </g>
+</svg>

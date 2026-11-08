@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="color-scheme" content="light dark">
+  <title>TabKoi</title>
+  <script src="theme.js"></script>
+  <link rel="stylesheet" href="vendor/daisyui.min.css">
+  <link rel="stylesheet" href="newtab.css">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body class="popup">
+  <header class="pop-head">
+    <img src="icons/icon48.png" alt="" class="pop-logo">
+    <span class="pop-title">TabKoi</span>
+    <button id="p-open" class="btn btn-ghost btn-xs ml-auto" title="Open the TabKoi board">Open board ↗</button>
+  </header>
+
+  <!-- quick search: bookmarks + open tabs (focused on open; ↑↓ Enter, Esc closes) -->
+  <label class="input input-bordered input-sm pop-search">
+    <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="p-q" type="search" class="grow" placeholder="Search bookmarks & open tabs…" autocomplete="off" autofocus>
+    <kbd id="p-kbd" class="kbd kbd-xs"></kbd>
+  </label>
+  <ul id="p-results" class="pop-results" hidden></ul>
+
+  <div id="p-main">
+    <div id="p-warn" class="pop-warn" hidden></div>
+
+    <!-- save current tab -->
+    <section class="pop-card">
+      <div class="pop-label">Save this tab</div>
+      <div id="p-tab" class="pop-tab"></div>
+      <div class="join w-full">
+        <select id="p-list" class="select select-bordered select-sm join-item grow"></select>
+        <button id="p-save-tab" class="btn btn-primary btn-sm join-item">Save</button>
+      </div>
+      <div id="p-suggest" class="pop-suggest"></div>
+    </section>
+
+    <!-- window actions -->
+    <section class="pop-actions">
+      <button id="p-save-win" class="pop-btn">
+        <span class="pi">💾</span><span><b>Save window as list</b><small id="p-win-n">—</small></span>
+      </button>
+      <button id="p-archive" class="pop-btn">
+        <span class="pi">🗄️</span><span><b>Close window → Archive</b><small>Save all tabs, then close them</small></span>
+      </button>
+      <button id="p-dedupe" class="pop-btn">
+        <span class="pi">🧹</span><span><b>Close duplicate tabs</b><small id="p-dup-n">—</small></span>
+      </button>
+    </section>
+  </div>
+
+  <div id="p-status" class="pop-status" hidden></div>
+  <script src="fuzzy.js"></script>
+  <script src="llm.js"></script>
+  <script src="store-chrome.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
