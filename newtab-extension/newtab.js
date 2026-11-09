@@ -1259,6 +1259,7 @@ function openSettings() {
   $("#cfg-reuse").checked = cfg.reuseTabs !== false;
   document.querySelectorAll("#cfg-open input").forEach((r) => (r.checked = r.value === cfg.openMode));
   applyTheme(currentTheme());
+  $("#ext-id").textContent = chrome.runtime.id;
   $("#settings").showModal();
 }
 function syncBackendFields() {

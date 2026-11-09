@@ -1,7 +1,8 @@
 {
   "manifest_version": 3,
   "name": "TabKoi",
-  "version": "0.23.0",
+  "version": "0.24.0",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAkXbX7t3jSOWE1MhXBedEb8SGRoNHFvP7VQ49hVvHoILzS6clU8lpcWOoKxoMe1tGUCDb3sV5o3Df4/KzF21KjZ3QmX+Mex9dvLTWmeupKsS28p5YskAdRvBUnwoA0niLIt+beQWDaPVpCanG7WUVYSD2RqP/4SeQS4JjgnKNGLV4RhEspIHESQspniX8rltMyH6c+krSRlUsMGrw8mq5QIahQicuIEeH62jMkLP9cnLYsSi0Frfz+ZVTf3b8a3aAR++s57HUFuepajCTIR72SX+tyvk3d+jIe2QyWmzJ73fhh/7I2CPEHbih5bKlAMnAvYAEPG7yeFUNV7cGxlTxPQIDAQAB",
   "description": "A calm new-tab board for your tabs and bookmarks: spaces, lists, fuzzy search, one-click archive and dedupe.",
   "icons": {
     "16": "icons/icon16.png",
