@@ -74,7 +74,7 @@ async function loadCfg() {
   cfg = migrateCfg(s.cfg);
   collapsed = s.collapsed || {};
   const sp = await spacesArea().get(["spaces", "currentSpace"]);
-  spaces = sp.spaces || [];
+  spaces = isChrome() ? await cbLoadSpaces() : sp.spaces || []; // Chrome mode: synced by folder path
   currentSpace = sp.currentSpace || "all";
   if (!["all", "default"].includes(currentSpace) && !spaces.some((x) => x.id === currentSpace)) currentSpace = "all";
 }
@@ -85,7 +85,13 @@ const CONFIG_TAG = "tabkoi-config";
 // Local edits are "dirty" until uploaded; a pull never overwrites dirty local state (it uploads instead).
 let configNoteId = null, remoteTimer = null, lastPushed = "", dirty = false, pushing = null;
 const configText = () => JSON.stringify({ app: "TabKoi", v: 1, spaces }, null, 1);
+let cbSaving = null; // Chrome mode: in-flight spaces save; a reload waits for it
 const saveSpaces = () => {
+  if (isChrome()) {
+    chrome.storage.local.set({ currentSpace });
+    cbSaving = cbSaveSpaces(spaces).catch((e) => status("Couldn't save spaces: " + e.message, 5000));
+    return;
+  }
   spacesArea().set({ spaces, currentSpace });
   if (configText() === lastPushed) return; // e.g. only currentSpace changed
   dirty = true;
@@ -148,6 +154,7 @@ function setListSpaces(listId, spaceIds) {
   }
 }
 function pruneSpaces() { // drop ids of lists deleted elsewhere
+  if (isChrome()) return; // Chrome mode keeps unresolved folder paths (they may still be syncing in)
   const live = new Set(allLists.map((l) => l.id));
   let changed = false;
   for (const s of spaces) {
@@ -199,6 +206,7 @@ async function loadAll() {
   // Hide pure container lists (have children, no bookmarks of their own).
   lists = withBms.filter((l) => l.bookmarks.length || !allLists.some((c) => c.parentId === l.id));
   try { await pullRemoteConfig(); } catch (e) { status("Couldn't load spaces from Karakeep: " + e.message, 5000); }
+  if (isChrome()) { await cbSaving; spaces = await cbLoadSpaces(); } // re-resolve paths that synced in since
   pruneSpaces();
 }
 
@@ -1261,7 +1269,7 @@ function syncBackendFields() {
   $("#kk-fields").classList.toggle("is-import", chromeMode);
   $("#kk-fields").open = !chromeMode;
   $("#backend-hint").textContent = chromeMode
-    ? "No server needed. Lists are folders in Other bookmarks → TabKoi and sync wherever this Chrome profile syncs. Spaces stay on this computer."
+    ? "No server needed. Lists are folders in Other bookmarks → TabKoi; lists and spaces sync wherever this Chrome profile syncs."
     : "Lists and spaces live on your Karakeep server.";
 }
 document.querySelectorAll("#cfg-backend input").forEach((r) => r.addEventListener("change", syncBackendFields));
@@ -1449,7 +1457,8 @@ async function softRefresh() {
 document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - lastPull > 5000) softRefresh(); });
 setInterval(() => { if (Date.now() - lastPull >= 60000) softRefresh(); }, 15000);
 chrome.storage.onChanged.addListener((ch, area) => { // spaces edited in another TabKoi tab
-  if ((area === "sync" || (isChrome() && area === "local")) && ch.spaces) { spaces = ch.spaces.newValue || []; render(); }
+  if (isChrome() && area === "sync" && ch.cbSpaces) { cbLoadSpaces().then((s) => { spaces = s; render(); }); return; } // other computer / tab
+  if (!isChrome() && area === "sync" && ch.spaces) { spaces = ch.spaces.newValue || []; render(); }
 });
 
 (async () => {

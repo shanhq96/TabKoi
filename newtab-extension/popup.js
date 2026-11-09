@@ -40,12 +40,12 @@ async function saveTabs(listId, tabs) {
 
 // Spaces live in Karakeep (see newtab.js). Add a list to the Archive space, creating it if needed.
 async function addToArchiveSpace(listId) {
-  if (isChrome()) { // Chrome mode: spaces live in chrome.storage.local only
-    const spaces = (await chrome.storage.local.get("spaces")).spaces || [];
+  if (isChrome()) { // Chrome mode: spaces sync by folder path (store-chrome.js)
+    const spaces = await cbLoadSpaces();
     let a = spaces.find((s) => s.id === ARCHIVE_ID);
-    if (!a) { a = { id: ARCHIVE_ID, name: "Archive", icon: "🗄️", listIds: [] }; spaces.push(a); }
+    if (!a) { a = { id: ARCHIVE_ID, name: "Archive", icon: "🗄️", listIds: [], _pending: [] }; spaces.push(a); }
     if (!a.listIds.includes(listId)) a.listIds.push(listId);
-    return chrome.storage.local.set({ spaces });
+    return cbSaveSpaces(spaces);
   }
   const tag = ((await api("GET", "/tags")).tags || []).find((t) => t.name === CONFIG_TAG);
   const note = tag && ((await api("GET", `/tags/${tag.id}/bookmarks?limit=10`)).bookmarks || []).find((b) => b.content?.type === "text");

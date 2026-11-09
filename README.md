@@ -33,7 +33,7 @@ In its preferences choose **Chrome bookmarks** or **Karakeep server** as the dat
 
 | Mode | Lists | Spaces, descriptions | Needs |
 |---|---|---|---|
-| **Chrome bookmarks** (default) | Folders in *Other bookmarks → TabKoi*; synced by Chrome Sync | This browser only | nothing |
+| **Chrome bookmarks** (default) | Folders in *Other bookmarks → TabKoi* | Spaces: Chrome Sync. Descriptions: this browser | nothing |
 | Karakeep server | Karakeep lists | Karakeep (synced) | a Karakeep server + API key |
 
 TabKoi never reads or changes bookmarks outside its own `TabKoi` folder. Deleting a list moves its links to

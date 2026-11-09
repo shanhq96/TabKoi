@@ -86,6 +86,41 @@ async function cbAllFolders() { // every folder under the root, depth-first, wit
   walk(sub, null);
   return { root, folders: out, sub };
 }
+// ---- Spaces in Chrome mode, synced through Chrome Sync ----
+// Bookmark folder ids differ on every computer, so spaces are stored by folder PATH under the TabKoi root
+// (e.g. "💼 BAS/📊 Docs") in chrome.storage.sync and resolved to local ids on load. Paths that don't exist
+// here yet (bookmarks still syncing) are kept and retried, never dropped.
+const CB_SPACES_KEY = "cbSpaces";
+async function cbPathIndex() {
+  const { folders } = await cbAllFolders();
+  const byId = Object.fromEntries(folders.map((f) => [f.node.id, f]));
+  const pathOf = (id) => { const p = []; for (let f = byId[id]; f; f = byId[f.parentId]) p.unshift(f.node.title); return p.join("/"); };
+  const idToPath = {}, pathToId = {};
+  for (const f of folders) { const p = pathOf(f.node.id); idToPath[f.node.id] = p; pathToId[p] = f.node.id; }
+  return { idToPath, pathToId };
+}
+/** Spaces with listIds resolved for this computer; unresolved paths ride along in `_pending`. */
+async function cbLoadSpaces() {
+  let stored = (await chrome.storage.sync.get(CB_SPACES_KEY))[CB_SPACES_KEY];
+  const { idToPath, pathToId } = await cbPathIndex();
+  if (!stored) { // first run of this version: migrate the old per-computer spaces (folder ids) once
+    const old = (await chrome.storage.local.get("spaces")).spaces || [];
+    stored = old.map((s) => ({ id: s.id, name: s.name, icon: s.icon, paths: (s.listIds || []).map((i) => idToPath[i]).filter(Boolean) }));
+    if (stored.length) await chrome.storage.sync.set({ [CB_SPACES_KEY]: stored });
+  }
+  return stored.map((s) => {
+    const listIds = [], pending = [];
+    for (const p of s.paths || []) (pathToId[p] ? listIds : pending).push(pathToId[p] || p);
+    return { id: s.id, name: s.name, icon: s.icon, listIds, _pending: pending };
+  });
+}
+async function cbSaveSpaces(list) {
+  const { idToPath } = await cbPathIndex();
+  const stored = list.map((s) => ({ id: s.id, name: s.name, icon: s.icon,
+    paths: [...new Set([...(s.listIds || []).map((i) => idToPath[i]).filter(Boolean), ...(s._pending || [])])] }));
+  await chrome.storage.sync.set({ [CB_SPACES_KEY]: stored });
+}
+
 function cbLinks(sub) { // every bookmark node under the root
   const out = [];
   const walk = (n) => { for (const c of n.children || []) { if (c.url) out.push(c); else walk(c); } };
@@ -130,9 +165,18 @@ async function chromeApi(method, rawPath, body) {
   if (seg[0] === "lists" && seg.length === 2 && method === "PATCH") {
     const [n] = await chrome.bookmarks.get(seg[1]);
     const cur = splitTitle(n.title);
+    const oldPath = (await cbPathIndex()).idToPath[n.id];
     if (body.name !== undefined || body.icon !== undefined)
       await chrome.bookmarks.update(n.id, { title: joinTitle(body.icon ?? cur.icon, body.name ?? cur.name) });
     if (body.parentId !== undefined) await chrome.bookmarks.move(n.id, { parentId: body.parentId || (await cbRoot()).id });
+    // spaces are stored by path: rewrite this folder's path (and its sub-lists') so they stay in their spaces
+    const newPath = (await cbPathIndex()).idToPath[n.id];
+    if (oldPath && newPath && oldPath !== newPath) {
+      const stored = (await chrome.storage.sync.get(CB_SPACES_KEY))[CB_SPACES_KEY] || [];
+      const moved = (p) => (p === oldPath ? newPath : p.startsWith(oldPath + "/") ? newPath + p.slice(oldPath.length) : p);
+      for (const s of stored) s.paths = [...new Set((s.paths || []).map(moved))];
+      await chrome.storage.sync.set({ [CB_SPACES_KEY]: stored });
+    }
     return {};
   }
   if (seg[0] === "lists" && seg.length === 2 && method === "DELETE") {
@@ -245,14 +289,14 @@ async function exportToChromeBookmarks(karakeepApi, onProgress = () => {}) {
       .find((b) => b.content && b.content.type === "text");
     if (note) kSpaces = JSON.parse(note.content.text || "{}").spaces || [];
   } catch { /* no config note: nothing to copy */ }
-  const local = (await chrome.storage.local.get("spaces")).spaces || [];
+  const local = await cbLoadSpaces();
   for (const ks of kSpaces) {
     const ids = (ks.listIds || []).map((id) => folderOf[id]).filter(Boolean);
     const cur = local.find((s) => s.id === ks.id);
     if (cur) cur.listIds = [...new Set([...cur.listIds, ...ids])];
-    else local.push({ ...ks, listIds: ids });
+    else local.push({ id: ks.id, name: ks.name, icon: ks.icon, listIds: ids, _pending: [] });
   }
-  await chrome.storage.local.set({ spaces: local });
+  await cbSaveSpaces(local);
   return { lists: lists.length, links, spaces: kSpaces.length };
 }
 
@@ -296,7 +340,7 @@ async function importFromChromeBookmarks(karakeepApi, onProgress = () => {}) {
   }
 
   onProgress("Merging spaces…");
-  const local = (await chrome.storage.local.get("spaces")).spaces || [];
+  const local = await cbLoadSpaces();
   const tag = ((await karakeepApi("GET", "/tags")).tags || []).find((t) => t.name === "tabkoi-config");
   const note = tag && ((await karakeepApi("GET", `/tags/${tag.id}/bookmarks?limit=10`)).bookmarks || [])
     .find((b) => b.content && b.content.type === "text");
