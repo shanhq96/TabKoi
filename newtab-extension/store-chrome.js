@@ -121,6 +121,33 @@ async function cbSaveSpaces(list) {
   await chrome.storage.sync.set({ [CB_SPACES_KEY]: stored });
 }
 
+// ---- Descriptions through Chrome Sync (manual push/pull) ----
+// chrome.storage.sync allows ~8 KB per item and ~100 KB total, so the URL→description map is split into chunks.
+const CB_DESC_CHUNK = 7000;
+async function cbPushDescs() {
+  const json = JSON.stringify(await cbDescs());
+  const chunks = [];
+  for (let i = 0; i < json.length; i += CB_DESC_CHUNK) chunks.push(json.slice(i, i + CB_DESC_CHUNK));
+  if (json.length > 90000) throw new Error("Too many descriptions for Chrome Sync — use Export to file instead");
+  const old = (await chrome.storage.sync.get("cbDescN")).cbDescN || 0;
+  const data = { cbDescN: chunks.length };
+  chunks.forEach((c, i) => (data["cbDesc_" + i] = c));
+  await chrome.storage.sync.set(data);
+  const stale = []; for (let i = chunks.length; i < old; i++) stale.push("cbDesc_" + i);
+  if (stale.length) await chrome.storage.sync.remove(stale);
+  return Object.keys(JSON.parse(json)).length;
+}
+/** Merge synced descriptions into this browser (synced wins for the same URL). */
+async function cbPullDescs() {
+  const n = (await chrome.storage.sync.get("cbDescN")).cbDescN || 0;
+  if (!n) return 0;
+  const keys = Array.from({ length: n }, (_, i) => "cbDesc_" + i);
+  const got = await chrome.storage.sync.get(keys);
+  const remote = JSON.parse(keys.map((k) => got[k] || "").join("") || "{}");
+  await chrome.storage.local.set({ cbDesc: { ...(await cbDescs()), ...remote } });
+  return Object.keys(remote).length;
+}
+
 function cbLinks(sub) { // every bookmark node under the root
   const out = [];
   const walk = (n) => { for (const c of n.children || []) { if (c.url) out.push(c); else walk(c); } };

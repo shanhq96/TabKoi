@@ -94,6 +94,20 @@
           </div>
           <p class="hint">Both directions merge: they only add what's missing and never delete, rename or overwrite.</p>
         </details>
+        <!-- Backup & sync: file export/import (any mode) + manual Chrome Sync push/pull (Chrome mode) -->
+        <div class="form-control">
+          <div class="label"><span class="label-text font-semibold">Backup &amp; sync</span></div>
+          <div class="sync-row">
+            <button type="button" id="bk-export" class="btn btn-outline btn-sm">Export to file</button>
+            <button type="button" id="bk-import" class="btn btn-outline btn-sm">Import from file…</button>
+            <input id="bk-file" type="file" accept="application/json,.json" hidden>
+          </div>
+          <div id="bk-sync-row" class="sync-row mt-2">
+            <button type="button" id="bk-push" class="btn btn-outline btn-sm">Push to Chrome Sync</button>
+            <button type="button" id="bk-pull" class="btn btn-outline btn-sm">Pull from Chrome Sync</button>
+          </div>
+          <p class="hint">Import merges: missing lists and links are added, nothing is deleted. Push/Pull sends this computer's spaces and descriptions through Chrome Sync.</p>
+        </div>
         <!-- Optional AI: off by default; any OpenAI-compatible endpoint -->
         <label class="label cursor-pointer justify-start gap-3">
           <input id="cfg-ai" type="checkbox" class="toggle toggle-primary toggle-sm">

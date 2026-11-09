@@ -1271,7 +1271,106 @@ function syncBackendFields() {
   $("#backend-hint").textContent = chromeMode
     ? "No server needed. Lists are folders in Other bookmarks → TabKoi; lists and spaces sync wherever this Chrome profile syncs."
     : "Lists and spaces live on your Karakeep server.";
+  $("#bk-sync-row").hidden = !(chromeMode && isChrome()); // push/pull act on the saved (active) mode
 }
+
+// ---------- backup: export / import a JSON file (either mode; goes through api()) ----------
+// Lists are identified by NAME path ("BAS / Docs"), so a file moves between computers and between modes.
+const namePath = (l, byId) => { const p = [l.name]; for (let x = byId[l.parentId]; x; x = byId[x.parentId]) p.unshift(x.name); return p.join(" / "); };
+const titlePathToNamePath = (p) => p.split("/").map((t) => splitTitle(t).name).join(" / "); // Chrome-mode pending paths
+
+async function exportBackup() {
+  await loadAll();
+  const byId = Object.fromEntries(allLists.map((l) => [l.id, l]));
+  const pathOfId = Object.fromEntries(allLists.map((l) => [l.id, namePath(l, byId)]));
+  const bmsOf = Object.fromEntries(lists.map((l) => [l.id, l.bookmarks]));
+  const depth = (p) => p.split(" / ").length;
+  const data = {
+    app: "TabKoi", format: 1, version: chrome.runtime.getManifest().version, exportedAt: new Date().toISOString(),
+    lists: allLists.filter((l) => l.type !== "smart")
+      .map((l) => ({ path: pathOfId[l.id], icon: l.icon || "📁",
+        links: (bmsOf[l.id] || []).map((b) => ({ url: b.content.url, title: titleOf(b), description: descOf(b) })) }))
+      .sort((a, b) => depth(a.path) - depth(b.path)), // parents first
+    spaces: spaces.map((s) => ({ id: s.id, name: s.name, icon: s.icon,
+      lists: [...new Set([...s.listIds.map((i) => pathOfId[i]).filter(Boolean), ...(s._pending || []).map(titlePathToNamePath)])] })),
+  };
+  const blob = new Blob([JSON.stringify(data, null, 1)], { type: "application/json" });
+  const a = el("a"); a.href = URL.createObjectURL(blob);
+  a.download = `tabkoi-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  const links = data.lists.reduce((n, l) => n + l.links.length, 0);
+  status(`Exported ${data.lists.length} lists, ${links} links, ${data.spaces.length} spaces`, 5000, "success");
+}
+
+async function importBackup(file) {
+  let data;
+  try { data = JSON.parse(await file.text()); } catch { return status("That file isn't valid JSON", 5000); }
+  if (data.app !== "TabKoi" || !Array.isArray(data.lists)) return status("Not a TabKoi backup file", 5000);
+  const links = data.lists.reduce((n, l) => n + (l.links || []).length, 0);
+  const ok = await modal({ title: `Import ${data.lists.length} lists, ${links} links, ${(data.spaces || []).length} spaces?`,
+    message: `From ${data.exportedAt ? new Date(data.exportedAt).toLocaleString() : "a backup"}. Merges into ${isChrome() ? "Chrome bookmarks" : "Karakeep"}: missing lists and links are added, existing descriptions kept; nothing is deleted.`,
+    okText: "Import" });
+  if (!ok) return;
+  const kl = ((await api("GET", "/lists")).lists || []).filter((l) => l.type !== "smart");
+  const byId = Object.fromEntries(kl.map((l) => [l.id, l]));
+  const idOfPath = Object.fromEntries(kl.map((l) => [namePath(l, byId), l.id]));
+  let newLists = 0, newLinks = 0;
+  for (const [i, L] of data.lists.entries()) {
+    status(`Importing ${i + 1}/${data.lists.length}: ${L.path}`, 0);
+    if (!idOfPath[L.path]) {
+      const parts = L.path.split(" / "), name = parts.pop(), parentId = parts.length ? idOfPath[parts.join(" / ")] : null;
+      const created = await api("POST", "/lists", { name: name.slice(0, 40), icon: L.icon || "📁", ...(parentId ? { parentId } : {}) });
+      idOfPath[L.path] = created.id; newLists++;
+    }
+    const lid = idOfPath[L.path];
+    const have = new Map(); // url -> existing bookmark in this list
+    let cursor = null;
+    do {
+      const page = await api("GET", `/lists/${lid}/bookmarks?limit=100` + (cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""));
+      for (const b of page.bookmarks || []) if (b.content?.url) have.set(normUrl(b.content.url), b);
+      cursor = page.nextCursor;
+    } while (cursor);
+    for (const k of L.links || []) {
+      const ex = have.get(normUrl(k.url));
+      if (ex) { if (k.description && !descOf(ex)) await api("PATCH", `/bookmarks/${ex.id}`, { description: k.description + ZW }); continue; }
+      const bm = await api("POST", "/bookmarks", { type: "link", url: k.url, ...(k.title ? { title: k.title.slice(0, 200) } : {}) });
+      await api("PUT", `/lists/${lid}/bookmarks/${bm.id}`);
+      // keep a description the link already has elsewhere; only fill it for brand-new links
+      if (k.description && !bm.alreadyExists) await api("PATCH", `/bookmarks/${bm.id}`, { description: k.description + ZW });
+      have.set(normUrl(k.url), { id: bm.id, content: { url: k.url, description: k.description || "" } }); newLinks++;
+    }
+  }
+  for (const S of data.spaces || []) {
+    const ids = (S.lists || []).map((p) => idOfPath[p]).filter(Boolean);
+    const cur = spaces.find((s) => s.id === S.id);
+    if (cur) cur.listIds = [...new Set([...cur.listIds, ...ids])];
+    else spaces.push({ id: S.id, name: S.name, icon: S.icon, listIds: ids, _pending: [] });
+  }
+  saveSpaces();
+  await cbSaving; await flushRemote();
+  await refresh();
+  status(`Imported: ${newLists} new lists, ${newLinks} new links, ${(data.spaces || []).length} spaces merged`, 6000, "success");
+}
+
+$("#bk-export").onclick = guard(exportBackup);
+$("#bk-import").onclick = () => $("#bk-file").click();
+$("#bk-file").addEventListener("change", guard(async (e) => {
+  const f = e.target.files && e.target.files[0];
+  e.target.value = ""; // allow re-importing the same file
+  if (f) { $("#settings").close(); await importBackup(f); }
+}));
+// Chrome mode: force this computer's spaces + descriptions up to Chrome Sync, or pull them down.
+$("#bk-push").onclick = guard(async () => {
+  await cbSaveSpaces(spaces);
+  const n = await cbPushDescs();
+  status(`Pushed ${spaces.length} spaces and ${n} descriptions to Chrome Sync`, 5000, "success");
+});
+$("#bk-pull").onclick = guard(async () => {
+  spaces = await cbLoadSpaces();
+  const n = await cbPullDescs();
+  await refresh();
+  status(`Pulled ${spaces.length} spaces and ${n} descriptions from Chrome Sync`, 5000, "success");
+});
 document.querySelectorAll("#cfg-backend input").forEach((r) => r.addEventListener("change", syncBackendFields));
 $("#cfg-ai").addEventListener("change", () => ($("#ai-fields").hidden = !$("#cfg-ai").checked));
 // One-time migration from the Karakeep server into Chrome bookmarks (to use TabKoi on a server-less computer).
