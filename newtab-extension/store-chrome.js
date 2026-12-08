@@ -95,14 +95,15 @@ async function cbPathIndex() {
   const { folders } = await cbAllFolders();
   const byId = Object.fromEntries(folders.map((f) => [f.node.id, f]));
   const pathOf = (id) => { const p = []; for (let f = byId[id]; f; f = byId[f.parentId]) p.unshift(f.node.title); return p.join("/"); };
-  const idToPath = {}, pathToId = {};
-  for (const f of folders) { const p = pathOf(f.node.id); idToPath[f.node.id] = p; pathToId[p] = f.node.id; }
-  return { idToPath, pathToId };
+  // Several folders can share a path (e.g. same-named sessions archived within one minute): keep them ALL.
+  const idToPath = {}, pathToIds = {};
+  for (const f of folders) { const p = pathOf(f.node.id); idToPath[f.node.id] = p; (pathToIds[p] = pathToIds[p] || []).push(f.node.id); }
+  return { idToPath, pathToIds };
 }
 /** Spaces with listIds resolved for this computer; unresolved paths ride along in `_pending`. */
 async function cbLoadSpaces() {
   let stored = (await chrome.storage.sync.get(CB_SPACES_KEY))[CB_SPACES_KEY];
-  const { idToPath, pathToId } = await cbPathIndex();
+  const { idToPath, pathToIds } = await cbPathIndex();
   if (!stored) { // first run of this version: migrate the old per-computer spaces (folder ids) once
     const old = (await chrome.storage.local.get("spaces")).spaces || [];
     stored = old.map((s) => ({ id: s.id, name: s.name, icon: s.icon, paths: (s.listIds || []).map((i) => idToPath[i]).filter(Boolean) }));
@@ -110,8 +111,8 @@ async function cbLoadSpaces() {
   }
   return stored.map((s) => {
     const listIds = [], pending = [];
-    for (const p of s.paths || []) (pathToId[p] ? listIds : pending).push(pathToId[p] || p);
-    return { id: s.id, name: s.name, icon: s.icon, listIds, _pending: pending };
+    for (const p of s.paths || []) { if (pathToIds[p]) listIds.push(...pathToIds[p]); else pending.push(p); }
+    return { id: s.id, name: s.name, icon: s.icon, listIds: [...new Set(listIds)], _pending: pending };
   });
 }
 async function cbSaveSpaces(list) {
@@ -386,4 +387,14 @@ async function importFromChromeBookmarks(karakeepApi, onProgress = () => {}) {
     await karakeepApi("POST", `/bookmarks/${n.id}/tags`, { tags: [{ tagName: "tabkoi-config" }] });
   }
   return { lists: folders.length, newLists, newLinks, spaces: local.length };
+}
+
+// Auto name for an archived window: "Session Dec 7, 5:03:12 PM", made unique among existing list names.
+function sessionName(existingNames, suffix = "") {
+  const stamp = new Date().toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" });
+  const base = `Session ${stamp}${suffix}`.slice(0, 36);
+  const taken = new Set(existingNames);
+  let name = base;
+  for (let n = 2; taken.has(name); n++) name = `${base} (${n})`;
+  return name;
 }

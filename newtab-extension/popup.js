@@ -296,11 +296,11 @@ function initSearch() {
   });
 
   $("#p-archive").onclick = run($("#p-archive"), async () => {
+    // One click: auto, unique name (no prompt); tabs close only after everything is saved.
     const tabs = (await chrome.tabs.query({ windowId: win.id })).filter(web);
-    const name = await promptInline($("#p-archive"), `Session ${stamp()}`, "Archive & close");
-    if (!name) return;
+    const name = sessionName(((await api("GET", "/lists")).lists || []).map((l) => l.name));
     say(`Archiving ${plural(tabs.length, "tab")}…`);
-    const l = await api("POST", "/lists", { name: name.slice(0, 40), icon: "🗃️" });
+    const l = await api("POST", "/lists", { name, icon: "🗃️" });
     await saveTabs(l.id, tabs);
     await addToArchiveSpace(l.id);
     await chrome.tabs.remove(tabs.map((t) => t.id)); // only after everything is saved

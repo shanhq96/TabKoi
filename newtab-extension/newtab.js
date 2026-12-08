@@ -1030,20 +1030,13 @@ async function archiveWindows(windowIds) {
   }
   const total = groups.reduce((n, g) => n + g.tabs.length, 0);
   if (!total) return status("No web tabs to archive");
-  const stamp = new Date().toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-  const v = await modal({
-    title: `Close ${total} tab${total === 1 ? "" : "s"} and save to Archive?`,
-    message: groups.length > 1
-      ? `Each of the ${groups.length} windows becomes its own list in 🗄️ Archive. Archived lists stay out of All lists and Default.`
-      : "They become one list in 🗄️ Archive. Archived lists stay out of All lists and Default.",
-    fields: [{ name: "name", label: groups.length > 1 ? "List name prefix" : "List name", value: `Session ${stamp}` }],
-    okText: "Save & close",
-  });
-  if (!v) return;
+  // One click: no prompt — each window becomes a uniquely named list in Archive (tabs close only after saving).
   const arch = ensureArchiveSpace();
+  const names = allLists.map((l) => l.name);
   status(`Archiving ${total} tabs…`, 0);
   for (const [i, g] of groups.entries()) {
-    const name = (groups.length > 1 ? `${v.name} · W${i + 1}` : v.name).slice(0, 40);
+    const name = sessionName(names, groups.length > 1 ? ` · W${i + 1}` : "");
+    names.push(name);
     const l = await api("POST", "/lists", { name, icon: "🗃️" });
     for (const t of g.tabs) {
       const bm = await api("POST", "/bookmarks", { type: "link", url: t.url, ...(t.title ? { title: t.title.slice(0, 200) } : {}) });
